@@ -51,6 +51,8 @@ export function initializeSocketServer(httpServer) {
   const io = new Server(httpServer, {
     cors: {
       origin: [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
         "http://localhost:5500",
         "http://127.0.0.1:5500",
         "http://localhost:5501",
@@ -394,6 +396,39 @@ export function initializeSocketServer(httpServer) {
           message: "Unable to mark messages as read",
         });
       }
+    });
+
+    socket.on("conversation:leave", async (payload, acknowledge) => {
+      const reply = typeof acknowledge === "function" ? acknowledge : () => {};
+
+      const result = z
+        .object({
+          conversationId: z.string().uuid(),
+        })
+        .safeParse(payload);
+
+      if (!result.success) {
+        return reply({
+          success: false,
+          message: "Invalid conversation ID",
+        });
+      }
+
+      const room = `conversation:${result.data.conversationId}`;
+
+      if (!socket.rooms.has(room)) {
+        return reply({
+          success: true,
+          message: "Already left conversation",
+        });
+      }
+
+      await socket.leave(room);
+
+      return reply({
+        success: true,
+        message: "Left conversation successfully",
+      });
     });
 
     socket.on("disconnect", async (reason) => {
