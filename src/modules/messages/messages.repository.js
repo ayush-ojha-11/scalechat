@@ -68,30 +68,38 @@ export async function getConversationMessages({
   conversationId,
   cursor,
   limit,
+  userId,
 }) {
   const result = await pool.query(
     `
-    SELECT 
-        id,
-        conversation_id,
-        sender_id,
-        content,
-        created_at,
-        updated_at
-      FROM messages
-      WHERE conversation_id = $1
-        AND (
-          $2::timestamptz IS NULL
-          OR (created_at, id) < ($2::timestamptz, $3::uuid)
-        )
-      ORDER BY created_at DESC, id DESC
-      LIMIT $4
+    SELECT
+      m.id,
+      m.conversation_id,
+      m.sender_id,
+      m.content,
+      m.created_at,
+      m.updated_at,
+      (
+        SELECT MAX(mr.read_at)
+        FROM message_receipts mr
+        WHERE mr.message_id = m.id
+          AND mr.user_id <> $5
+      ) AS read_at
+    FROM messages m
+    WHERE m.conversation_id = $1
+      AND (
+        $2::timestamptz IS NULL
+        OR (m.created_at, m.id) < ($2::timestamptz, $3::uuid)
+      )
+    ORDER BY m.created_at DESC, m.id DESC
+    LIMIT $4
     `,
     [
       conversationId,
       cursor?.createdAt ?? null,
       cursor?.messageId ?? null,
       limit + 1,
+      userId,
     ],
   );
 
@@ -131,22 +139,23 @@ export async function markMessageDelivered({ messageId, userId }) {
 export async function markConversationMessagesRead({ conversationId, userId }) {
   const result = await pool.query(
     `
-  UPDATE message_receipts mr
-      SET
-        delivered_at = COALESCE(mr.delivered_at, NOW()),
-        read_at = NOW()
-      FROM messages m
-      WHERE mr.message_id = m.id
-        AND m.conversation_id = $1
-        AND mr.user_id = $2
-        AND mr.read_at IS NULL
-      RETURNING
-        mr.message_id,
-        mr.user_id,
-        mr.read_at,
-        m.sender_id,
-        m.conversation_id
-  `,
+    UPDATE message_receipts mr
+    SET
+      delivered_at = COALESCE(mr.delivered_at, NOW()),
+      read_at = NOW()
+    FROM messages m
+    WHERE mr.message_id = m.id
+      AND m.conversation_id = $1
+      AND mr.user_id = $2
+      AND m.sender_id <> $2
+      AND mr.read_at IS NULL
+    RETURNING
+      mr.message_id,
+      mr.user_id,
+      mr.read_at,
+      m.sender_id,
+      m.conversation_id
+    `,
     [conversationId, userId],
   );
 

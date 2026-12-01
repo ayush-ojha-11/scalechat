@@ -58,6 +58,7 @@ export async function getMessages({
     conversationId,
     cursor,
     limit,
+    userId,
   });
 
   // Generate cursor using the oldest returned message
