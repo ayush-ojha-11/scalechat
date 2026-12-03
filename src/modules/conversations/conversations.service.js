@@ -3,6 +3,7 @@ import {
   findUserById,
   findOrCreateDirectConversation,
   findUserConversations,
+  findConversationById,
 } from "./conversations.repository.js";
 
 import { encodeCursor, decodeCursor } from "../../shared/utils/pagination.js";
@@ -62,4 +63,12 @@ export async function getUserConversations({
       nextCursor,
     },
   };
+}
+
+export async function getConversationById({ conversationId, userId }) {
+  const conversation = await findConversationById({ conversationId, userId });
+  if (!conversation) {
+    throw new AppError("Conversation not found", 404);
+  }
+  return conversation;
 }

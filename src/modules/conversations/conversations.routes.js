@@ -1,6 +1,11 @@
 import { Router } from "express";
-import { createDirect, listConversations } from "./conversations.controller.js";
 import {
+  createDirect,
+  getConversation,
+  listConversations,
+} from "./conversations.controller.js";
+import {
+  conversationIdSchema,
   createDirectConversationSchema,
   listConversationsSchema,
 } from "./conversations.validation.js";
@@ -22,5 +27,10 @@ router.get(
   validate(listConversationsSchema, "query"),
   listConversations,
 );
-
+router.get(
+  "/:conversationId",
+  authenticate,
+  validate(conversationIdSchema, "params"),
+  getConversation,
+);
 export default router;

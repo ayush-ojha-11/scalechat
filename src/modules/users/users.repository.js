@@ -18,10 +18,16 @@ export async function searchUsers({ query, limit, currentUserId }) {
       FROM users
       WHERE id <> $1
         AND username ILIKE $2
-      ORDER BY username ASC
-      LIMIT $3
+      ORDER BY
+        CASE
+          WHEN LOWER(username) = LOWER($3) THEN 0
+          WHEN LOWER(username) LIKE LOWER($3) || '%' THEN 1
+          ELSE 2
+        END,
+        username ASC
+      LIMIT $4
     `,
-    [currentUserId, `${query}%`, limit],
+    [currentUserId, `%${query}%`, query, limit],
   );
 
   return result.rows;

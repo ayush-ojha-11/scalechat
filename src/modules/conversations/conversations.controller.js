@@ -1,6 +1,7 @@
 import {
   createDirectConversation,
   getUserConversations,
+  getConversationById,
 } from "./conversations.service.js";
 
 export async function createDirect(req, res, next) {
@@ -34,6 +35,24 @@ export async function listConversations(req, res, next) {
     return res.status(200).json({
       success: true,
       data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getConversation(req, res, next) {
+  try {
+    const conversation = await getConversationById({
+      conversationId: req.params.conversationId,
+      userId: req.user.id,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Conversation retrieved successfully",
+      data: {
+        conversation,
+      },
     });
   } catch (error) {
     next(error);
