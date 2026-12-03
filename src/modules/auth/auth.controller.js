@@ -4,16 +4,15 @@ import {
   refreshAccessToken,
   logoutUser,
 } from "./auth.service.js";
+
 export async function register(req, res, next) {
   try {
-    const user = await registerUser(req.validated.body);
+    const result = await registerUser(req.validated.body);
 
     return res.status(201).json({
       success: true,
       message: "Account created successfully",
-      data: {
-        user,
-      },
+      data: result,
     });
   } catch (error) {
     next(error);

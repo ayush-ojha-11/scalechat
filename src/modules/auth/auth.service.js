@@ -23,6 +23,29 @@ import {
 
 const SALT_ROUNDS = 12;
 
+async function createAuthSession(user) {
+  const accessToken = generateAccessToken(user);
+  const refreshToken = generateRefreshToken();
+  const familyId = generateTokenFamilyId();
+
+  await createRefreshToken({
+    userId: user.id,
+    familyId,
+    tokenHash: hashRefreshToken(refreshToken),
+    expiresAt: getRefreshTokenExpiry(),
+  });
+
+  return {
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+    },
+    accessToken,
+    refreshToken,
+  };
+}
+
 export async function registerUser({ username, email, password }) {
   // 1. Check whether email is already registered
   const existingEmail = await findUserByEmail(email);
@@ -44,7 +67,7 @@ export async function registerUser({ username, email, password }) {
   //4. Create user
   try {
     const user = await createUser({ username, email, passwordHash });
-    return user;
+    return await createAuthSession(user);
   } catch (error) {
     // Handle unique constraint violations.
     // Another request may have registered the same email
@@ -58,7 +81,6 @@ export async function registerUser({ username, email, password }) {
 
 export async function loginUser({ email, password }) {
   const user = await findUserByEmail(email);
-
   // Use the same message for both cases to avoid revealing
   // whether an email address is registered
   if (!user) {
@@ -70,29 +92,7 @@ export async function loginUser({ email, password }) {
   if (!isPasswordValid) {
     throw new AppError("Invalid email or password", 401);
   }
-
-  const accessToken = generateAccessToken(user);
-
-  const refreshToken = generateRefreshToken();
-
-  const familyId = generateTokenFamilyId();
-
-  await createRefreshToken({
-    userId: user.id,
-    familyId,
-    tokenHash: hashRefreshToken(refreshToken),
-    expiresAt: getRefreshTokenExpiry(),
-  });
-
-  return {
-    user: {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-    },
-    accessToken,
-    refreshToken,
-  };
+  return createAuthSession(user);
 }
 
 export async function refreshAccessToken(token) {
